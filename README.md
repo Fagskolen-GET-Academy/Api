@@ -409,10 +409,5 @@ updateView() tegner siden på nytt
 
 ---
 
-## Kjøretid
-
-- **Del 1** — ca. 30–40 minutter med live-koding og Swagger-testing
-- **Del 2** — ca. 15–20 minutter
 
 **Tips:** Åpne `users.json` i Rider ved siden av nettleseren mens du POSTer.
-Studentene synes det er tydelig og motiverende å se filen oppdatere seg i sanntid.
