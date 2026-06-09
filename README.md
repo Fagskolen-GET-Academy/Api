@@ -20,7 +20,7 @@ Etter denne forelesningen skal studentene kunne:
 
 ### Det enkleste mulige API-et
 
-Ingen database, ingen modeller — bare en endpoint som svarer:
+Lag et nytt ASP.NET Core Web API-prosjekt i Rider. Åpne `Program.cs` og erstatt innholdet med dette:
 
 ```csharp
 var app = WebApplication.Create(args);
@@ -30,7 +30,7 @@ app.MapGet("/", () => "Hello World!");
 app.Run();
 ```
 
-Kjør dette. Åpne nettleseren på `https://localhost:{port}/`. Du får tilbake teksten `Hello World!`.
+Trykk **Run**. Åpne nettleseren på `https://localhost:{port}/`. Du får tilbake teksten `Hello World!`.
 
 Det er et API. En URL, en funksjon, et svar.
 
@@ -83,6 +83,8 @@ app.Run();                                        // start serveren
 
 ### Modellen
 
+Høyreklikk på prosjektet → **Add → New File → C# Class** → kall den `User.cs`.
+
 ```csharp
 // User.cs
 namespace UserApi;
@@ -100,13 +102,15 @@ public class User
 
 ### Prosjektstruktur
 
+Slik skal prosjektet se ut:
+
 ```
 UserApi/
 ├── wwwroot/
 │   └── index.html       ← frontend (kommer i del 2)
 ├── Program.cs            ← alle endepunkter her
 ├── User.cs               ← modellen
-└── users.json            ← lagres i prosjektrot (ikke wwwroot)
+└── users.json            ← opprettes automatisk når du POSTer
 ```
 
 > **Merk:** `users.json` ligger i **prosjektroten**, ikke i `wwwroot`.
@@ -116,6 +120,15 @@ UserApi/
 ---
 
 ### GET — hent alle brukere
+
+Legg til øverst i `Program.cs`:
+
+```csharp
+using System.Text.Json;
+using UserApi;
+```
+
+Legg så til endepunktet:
 
 ```csharp
 var fileName = "users.json";
@@ -129,7 +142,9 @@ app.MapGet("/api/users", () =>
 });
 ```
 
-Kjør appen og åpne `https://localhost:{port}/api/users` i nettleseren. Du får tilbake en tom liste — eller brukerne hvis filen allerede finnes.
+Kjør appen og åpne `https://localhost:{port}/api/users` i nettleseren.
+
+Du får tilbake en tom liste `[]` — det er riktig, vi har ikke lagt til noen brukere ennå.
 
 **GET fungerer fint i nettleseren — nettleseren sender alltid GET når du skriver inn en URL.**
 
@@ -145,22 +160,26 @@ Vi kunne skrive frontend-koden først — men da blander vi to ting samtidig. De
 
 ### Installer Swagger
 
-Swagger gir deg et visuelt grensesnitt for å teste alle endepunkter direkte i nettleseren — uten å skrive frontend-kode.
+Swagger gir deg et visuelt grensesnitt for å teste alle endepunkter direkte i nettleseren.
+
+**Steg 1** — Installer pakken. Åpne terminalen i Rider (**View → Tool Windows → Terminal**) og kjør:
 
 ```bash
 dotnet add package Swashbuckle.AspNetCore
 ```
 
-Legg til i `Program.cs`:
+**Steg 2** — Legg til disse linjene i `Program.cs`:
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
+// Legg til Swagger-tjenester
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
+// Aktiver Swagger — kun under utvikling
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -168,7 +187,16 @@ if (app.Environment.IsDevelopment())
 }
 ```
 
-Åpne `https://localhost:{port}/swagger` — du ser alle endepunktene dine og kan sende requests direkte derfra.
+**Steg 3** — Kjør appen og gå til:
+
+```
+https://localhost:{port}/swagger
+```
+
+Du skal nå se alle endepunktene dine og kan sende requests direkte derfra.
+
+> **Tips:** Legg merke til at Swagger kun er aktivert under utvikling (`IsDevelopment()`).
+> Det betyr at Swagger ikke vises hvis appen kjøres i produksjon — det er med vilje.
 
 ---
 
@@ -178,18 +206,26 @@ if (app.Environment.IsDevelopment())
 app.MapPost("/api/users", (User user) =>
 {
     var users = new List<User>();
+
     if (File.Exists(fileName))
     {
         var json = File.ReadAllText(fileName);
         users = JsonSerializer.Deserialize<List<User>>(json);
     }
-    user.Id = users.Count > 0 ? users.Max(u => u.Id) + 1 : 0;
+
+    user.Id = users.Count > 0 ? users.Max(u => u.Id) + 1 : 1;
     users.Add(user);
     File.WriteAllText(fileName, JsonSerializer.Serialize(users));
+
+    return Results.Created($"/api/users/{user.Id}", user);
 });
 ```
 
-Test i Swagger — send inn:
+Test i Swagger:
+
+1. Klikk på **POST /api/users**
+2. Klikk **Try it out**
+3. Lim inn dette i feltet:
 
 ```json
 {
@@ -199,7 +235,11 @@ Test i Swagger — send inn:
 }
 ```
 
+4. Klikk **Execute**
+
 Åpne `users.json` i Rider ved siden av — se filen oppdatere seg i sanntid.
+
+> **Merk:** Du trenger ikke sende med `id` — den settes automatisk av serveren.
 
 ---
 
@@ -218,13 +258,13 @@ Gjør en GET-request i Swagger etter at du har lagt til en bruker. Se på svaret
 ]
 ```
 
-**Spørsmål til klassen:** Er det greit at passordet sendes tilbake til alle som spør?
+**Spørsmål:** Er det greit at passordet sendes tilbake til alle som spør?
 
 ---
 
 ### Løsningen — DTO
 
-Legg til én ny fil:
+Lag en ny fil `UserDto.cs`:
 
 ```csharp
 // UserDto.cs
@@ -263,11 +303,13 @@ app.MapGet("/api/users", () =>
 app.MapPost("/api/users", (User newUser) =>
 {
     var users = new List<User>();
+
     if (File.Exists(fileName))
     {
-        var existingJson = File.ReadAllText(fileName);
-        users.AddRange(JsonSerializer.Deserialize<User[]>(existingJson));
+        var json = File.ReadAllText(fileName);
+        users = JsonSerializer.Deserialize<List<User>>(json);
     }
+
     newUser.Id = users.Count > 0 ? users.Max(u => u.Id) + 1 : 1;
     users.Add(newUser);
     File.WriteAllText(fileName, JsonSerializer.Serialize(users));
@@ -277,7 +319,7 @@ app.MapPost("/api/users", (User newUser) =>
 });
 ```
 
-Gjør GET igjen i Swagger — passordet er borte.
+Gjør GET igjen i Swagger — passordet er borte fra responsen.
 
 ---
 
@@ -287,22 +329,24 @@ Gjør GET igjen i Swagger — passordet er borte.
 
 ### Aktiver statiske filer
 
-Legg til én linje i `Program.cs` — **etter** endepunktene:
+Legg til én linje i `Program.cs` — **etter** endepunktene og **før** `app.Run()`:
 
 ```csharp
 app.MapGet("/api/users", ...);
 app.MapPost("/api/users", ...);
-app.UseStaticFiles(); // ← server index.html fra wwwroot/
+app.UseStaticFiles(); // ← server filer fra wwwroot/
 app.Run();
 ```
 
-API-rutene registreres først, statiske filer fyller resten.
+### Lag wwwroot-mappen
+
+Høyreklikk på prosjektet → **Add → New Folder** → kall den `wwwroot`.
+
+Høyreklikk på `wwwroot` → **Add → New File → HTML File** → kall den `index.html`.
 
 ---
 
 ### wwwroot/index.html
-
-Samme mønster som ClaimTheSquareAPI-frontenden — `init()`, `updateView()`, `getData()`:
 
 ```html
 <!DOCTYPE html>
@@ -310,7 +354,7 @@ Samme mønster som ClaimTheSquareAPI-frontenden — `init()`, `updateView()`, `g
 <head>
   <meta charset="UTF-8">
   <title>Brukere</title>
-  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.13.2/dist/axios.min.js"></script>
 </head>
 <body>
   <div id="app"></div>
@@ -388,6 +432,8 @@ getData() henter oppdatert liste
 updateView() tegner siden på nytt
 ```
 
+---
+
 ### Sammenlign med ClaimTheSquareAPI
 
 | ClaimTheSquareAPI | Ditt API |
@@ -400,14 +446,13 @@ updateView() tegner siden på nytt
 
 ---
 
-## Legg til utvidelser sammen
+## Neste steg — prøv selv
 
 - `DELETE /api/users/{id}` — slett en bruker
-- Validering: hva skjer om `Name` er tom?
-- Flytte fillogikken til en egen hjelpeklasse
+- Validering: hva skjer om `Name` er tom? Kan du returnere en feilmelding?
 - Vise en feilmelding i frontend hvis POST feiler
 
 ---
 
-
-**Tips:** Åpne `users.json` i Rider ved siden av nettleseren mens du POSTer.
+> **Tips:** Åpne `users.json` i Rider ved siden av nettleseren mens du POSTer.
+> Det er tydelig og motiverende å se filen oppdatere seg i sanntid.
