@@ -1,0 +1,19 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Document</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.13.2/dist/axios.min.js"></script>
+</head>
+<body>
+<h1>Hello</h1>
+<script>
+    async function getData(){
+        const response = await axios.get("api/users")
+    }
+    
+    getData();
+</script>
+</body>
+</html>

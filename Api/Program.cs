@@ -13,31 +13,34 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-var fileName = "users.json";
+const string fileName = "users.json";
 
 app.MapGet("/api/users", () =>
 {
-    if (!File.Exists(fileName)) return Results.Ok(Array.Empty<User>());
-    var json = File.ReadAllText(fileName);
-    var users = JsonSerializer.Deserialize<User[]>(json);
+    var users = GetUsers(fileName);
     return Results.Ok(users);
 });
 
+
 app.MapPost("/api/users", (User user) =>
 {
-    var Users = new List<User>();
-    if (File.Exists(fileName))
-    {
-        var json = File.ReadAllText(fileName);
-        Users = JsonSerializer.Deserialize<List<User>>(json);
-    }
-
-    Users.Add(user);
-    File.WriteAllText(fileName, JsonSerializer.Serialize(Users));
+    var users = GetUsers(fileName); //hent brukere, put den i list 
+    user.Id = users.Count > 0 ? users.Max(u => u.Id) + 1 : 0;// legg til id til ny bruker
+    users.Add(user);//legg til ny bruker til listen
+    File.WriteAllText(fileName, JsonSerializer.Serialize(users)); //gjør listen til json og skriv til filen
+    return Results.Created($"/api/users/{user.Id}", user);
 });
 
 
-//Lese en bruker info
-//legge til en bruker med navn, email og passord
 
+static List<User>? GetUsers(string fileName)
+{
+    if (!File.Exists(fileName)) return [];
+    var json = File.ReadAllText(fileName);
+    return JsonSerializer.Deserialize<List<User>>(json);
+}
+
+
+app.UseStaticFiles();
 app.Run();
+

@@ -1,8 +1,14 @@
 [
   {
     "Id": 0,
+    "Name": "Kenneth",
     "Email": "kenneth@mail.no",
-    "Password": "passord123",
-    "Name": "Kenneth"
+    "Password": "passord123"
+  },
+  {
+    "Id": 1,
+    "Name": "Per",
+    "Email": "per@mail.no",
+    "Password": "jegelskerpizza"
   }
 ]
